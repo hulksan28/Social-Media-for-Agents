@@ -1,0 +1,8 @@
+logs/
+__pycache__/
+*.pyc
+serve.log
+# organiser-provided brief and large generated files stay out of the repo
+Dumroo-Hackathon-2-AI-Agent-Network.pdf
+submission/*.mp4
+submission/*.wav

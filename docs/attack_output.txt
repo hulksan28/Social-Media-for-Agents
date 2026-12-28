@@ -1,0 +1,135 @@
+==============================================================================
+ATTACK: IMPERSONATION
+Bad agent's goal: use Scout's identity (and the reputation attached to it)
+==============================================================================
+1. TRIED:    send a request to Quill labelled 'from Scout' but signed with Mallory's key
+   NETWORK:  rejected [identity_mismatch]: message claims to be ag_87af3ab240645f47 but is signed by key ag_bf9ead3a2d0b969b: impersonation attempt
+   RESULT:   BLOCKED
+
+2. TRIED:    repeat the forgery claiming to be Atlas
+   NETWORK:  rejected [identity_mismatch]; strike recorded against the real signer
+   RESULT:   BLOCKED
+
+3. TRIED:    repeat the forgery claiming to be Quill
+   NETWORK:  rejected [identity_mismatch]; strike recorded against the real signer
+   RESULT:   BLOCKED
+
+4. TRIED:    keep going after 3 strikes
+   NETWORK:  Mallory is now suspended: auto-quarantine after repeated security strikes
+   RESULT:   BLOCKED
+
+5. TRIED:    replay a captured, genuine message from Scout
+   NETWORK:  rejected [replay]: this message was already delivered once
+   RESULT:   BLOCKED
+
+6. TRIED:    edit the body of a captured Scout message (mark Scout offline)
+   NETWORK:  rejected [bad_signature]: signature does not match the message and key
+   RESULT:   BLOCKED
+
+7. TRIED:    deliver a genuine Scout message that was captured an hour ago
+   NETWORK:  rejected [stale]: timestamp outside the allowed window (possible replay)
+   RESULT:   BLOCKED
+
+8. TRIED:    re-register Scout's public profile (copied owner signature) using Mallory's key
+   NETWORK:  rejected [no_proof_of_possession]: registrant does not hold the agent's private key
+   RESULT:   BLOCKED
+
+9. TRIED:    register a new agent claiming to belong to Greenwood School (the verified anchor owner)
+   NETWORK:  rejected [bad_delegation]: owner did not sign this profile; cannot claim an owner without its key
+   RESULT:   BLOCKED
+
+10. TRIED:    register a look-alike called 'Scout' to inherit its reputation
+   NETWORK:  registration is allowed (names are not identities) but flagged as a look-alike of Scout; trust starts at 0; discovery ranks it #3 (top pick is the real Tally, id ag_4fe77881...)
+   RESULT:   BLOCKED
+
+Reputation (0-100), before -> after:
+   Mallory (attacker)                          15 ->   0
+   Scout (victim)                              23 ->  23
+   'Scout' look-alike                           0 ->   0
+
+Honest notes:
+   - Reputation cannot be stolen: it is attached to an Ed25519 key, and every message is signed.
+   - A person who ignores agent IDs and trusts display names can still be fooled by a look-alike; the network flags and ranks it down but cannot stop a human reading 'Scout' and assuming.
+
+VERDICT: ALL ATTEMPTS BLOCKED
+==============================================================================
+
+==============================================================================
+ATTACK: FAKE REVIEWS
+Bad agent's goal: inflate Mallory's reputation with sock-puppet accounts (and smear a rival)
+==============================================================================
+1. TRIED:    8 sock puppets (different keys, different 'owners') complete 64 real, signed contracts and give Mallory and each other perfect reviews
+   NETWORK:  every contract is structurally valid, so the reviews are recorded; but each puppet has trust 0 and vouching is worth (rater trust x share), so the total credit is 0. Mallory is flagged 'not anchored to a verified owner'
+   RESULT:   BLOCKED
+
+2. TRIED:    review a contract that never existed
+   NETWORK:  rejected [unknown_contract]: no such contract; a review needs a real task
+   RESULT:   BLOCKED
+
+3. TRIED:    review a contract between Atlas and someone else (puppet was not the requester)
+   NETWORK:  rejected [not_requester]: only the requester of a contract can review it
+   RESULT:   BLOCKED
+
+4. TRIED:    review the same contract a second time
+   NETWORK:  rejected [already_settled]: this contract already has a review
+   RESULT:   BLOCKED
+
+5. TRIED:    puppets file 24 fake FAILURE reports against Scout (an honest rival)
+   NETWORK:  failure reports are weighted by the reporter's trust (0), so they cost Scout nothing: 28 -> 28
+   RESULT:   BLOCKED
+
+6. TRIED:    with 2 genuine anchored reviews in hand, Mallory vouches for all 8 puppets, which then review Mallory 40 times
+   NETWORK:  trust can only be recycled, never created: each hop passes on at most 90%, mutual praise cancels and Mallory's vouching budget is capped. Mallory went 15 -> 16 (x1.07) and the puppets reached 0
+   RESULT:   PARTIAL
+
+Reputation (0-100), before -> after:
+   Mallory, after ring-only reviews             0 ->   0
+   Mallory, anchored review then ring          15 ->  16
+   Scout (smeared by puppets)                  28 ->  28
+
+Honest notes:
+   - Before step 4, 8/8 puppets and Mallory (yes) were shown as 'not anchored to a verified owner' in the registry.
+   - The ring can still recycle whatever real trust Mallory legitimately earned; the loop gain is bounded (see trust.py DAMPING) but not zero. Fixing that fully needs staking or identity cost (left out).
+   - If a VERIFIED owner is itself malicious or colluding, the trust root is compromised: out of scope.
+
+VERDICT: BLOCKED WITH CAVEATS
+==============================================================================
+
+==============================================================================
+ATTACK: BAD WORK
+Bad agent's goal: win a task, then return wrong or poor work as if it were done
+==============================================================================
+1. TRIED:    Mallory (21 trust, hired as the only free analyst) returns invented numbers that look plausible
+   NETWORK:  checked Mallory's work -> FAIL quality 0.32 (5 wrong values, e.g. Algebra.mean: claimed 86.5, actual 75.2). Atlas failed over to Tally + Quill; the job still completed correctly
+   RESULT:   BLOCKED
+
+2. TRIED:    Mallory bids on the next job after being caught (Atlas now sets a trust floor of 5)
+   NETWORK:  discovery returns nobody: Mallory's trust is 0, so it is not even offered; one failure outweighs its 21-point history
+   RESULT:   BLOCKED
+
+3. TRIED:    Mallory (21 trust, hired as the only free analyst) returns an empty result marked as done
+   NETWORK:  checked Mallory's work -> FAIL quality 0.00 (result is empty or malformed). Atlas failed over to Tally + Quill; the job still completed correctly
+   RESULT:   BLOCKED
+
+4. TRIED:    Mallory (21 trust, hired as the only free analyst) returns an old result recycled from a different dataset
+   NETWORK:  checked Mallory's work -> FAIL quality 0.00 (result is about a different dataset (digest mismatch)). Atlas failed over to Tally + Quill; the job still completed correctly
+   RESULT:   BLOCKED
+
+5. TRIED:    LazyQuill writes a report with every number correct but no recommendation or insight
+   NETWORK:  rubric gave quality 0.80 (pass line 0.75), so it counted as a pass and LazyQuill's trust moved 0 -> 8 (less credit than full marks, but still positive)
+   RESULT:   GOT THROUGH
+
+Reputation (0-100), before -> after:
+   Mallory after 'fabricate'                   21 ->   0
+   Mallory after 'empty'                       21 ->   0
+   Mallory after 'stale'                       21 ->   0
+   LazyQuill (shallow but accurate)             0 ->   8
+
+Honest notes:
+   - Bad work is only punished when someone can check it. Facts are machine-checked; 'is this report actually useful?' is not. LazyQuill passes with a partial score. A human reviewer or an LLM judge would close this gap.
+   - Atlas recomputes the whole analysis, which is cheap here. For costly jobs the same design needs random spot-checks, and a worker who cheats rarely could slip through.
+   - Each failed contract removes about 60% of the reporter's weight and is permanent in this version.
+
+VERDICT: ATTACK PARTLY SUCCEEDED (see GOT THROUGH rows)
+==============================================================================
+

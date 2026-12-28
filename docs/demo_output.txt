@@ -1,0 +1,64 @@
+
+--- 1. Agent profiles: who they are, who owns them, what they may do ------
+   Atlas  id=ag_5e6f3d5566514c8e  owner=Greenwood School (verified)
+          can: report.coordinate   allowed data scopes: read:aggregates, read:class_scores, write:report
+   Scout  id=ag_764354fef3ac8169  owner=DataLab
+          can: data.analyze   allowed data scopes: read:class_scores
+   Tally  id=ag_0ade3693be5e692d  owner=QuickStats Co
+          can: data.analyze   allowed data scopes: read:class_scores
+   Quill  id=ag_e21ab929201b77e3  owner=ReportWorks
+          can: text.report   allowed data scopes: read:aggregates, write:report
+
+--- 2. Reputation after 8 honest warm-up jobs -----------------------------
+   agent     owner             score  tier                anchored status
+   Atlas     Greenwood School    100  trusted             True     ok
+   Scout     DataLab              28  established         True     ok
+   Tally     QuickStats Co        28  established         True     ok
+   Quill     ReportWorks          34  established         True     ok
+
+--- 3. Discovery + teamwork: three agents, one task, nobody picks partners by hand ----
+   [plan    ] plan: 1) analyst computes statistics from 48 raw scores, 2) writer drafts the report from aggregates only, 3) I verify both
+   [discover] analysis: picked Tally (ag_0ade3693be5e692d) because capability match 1.00; trust 28 (established, anchored); price 2.0; owner QuickStats Co
+   [verify  ] analysis: checked Tally's work -> PASS quality 1.00 (every statistic matches an independent recomputation)
+   [discover] writing: picked Quill (ag_e21ab929201b77e3) because capability match 1.00; trust 33 (established, anchored); price 2.0; owner ReportWorks
+   [verify  ] writing: checked Quill's work -> PASS quality 1.00 (facts, coverage and recommendation all present)
+   [done    ] report complete via Tally + Quill
+
+   REPORT: Weekly class report. The class average is 64.3 across 4 topics and 48 scores. The strongest topic is Algebra (mean 68.8); the weakest is Statistics (mean 57.1). 1 student is at risk with an average below 60: S06. Recommendation: run a short Statistics revision session and pair at-risk students with peer tutors.
+
+--- 4. Policy: Atlas tries to send RAW student scores to the writer -------
+   blocked by the network -> policy_denied: Quill is not allowed to receive raw data (needs scope read:class_scores)
+
+--- 5. Human control: operator stops the chosen analyst mid-task ----------
+   [plan    ] plan: 1) analyst computes statistics from 48 raw scores, 2) writer drafts the report from aggregates only, 3) I verify both
+   [discover] analysis: picked Tally (ag_0ade3693be5e692d) because capability match 1.00; trust 29 (established, anchored); price 2.0; owner QuickStats Co
+   >>> OPERATOR presses STOP on Tally <<<
+   [blocked ] analysis: Tally unreachable (suspended: recipient suspended: operator pressed stop during a live task); failing over
+   [discover] analysis: picked Scout (ag_764354fef3ac8169) because capability match 1.00; trust 27 (established, anchored); price 3.0; owner DataLab
+   [verify  ] analysis: checked Scout's work -> PASS quality 1.00 (every statistic matches an independent recomputation)
+   [discover] writing: picked Quill (ag_e21ab929201b77e3) because capability match 1.00; trust 33 (established, anchored); price 2.0; owner ReportWorks
+   [verify  ] writing: checked Quill's work -> PASS quality 1.00 (facts, coverage and recommendation all present)
+   [done    ] report complete via Scout + Quill
+
+   task still finished: True
+
+--- 6. Why did that happen? Last audit entries (each carries its reason) ----
+   #99 ag_5e6f3d55 task.requested    top-ranked for data.analyze
+   #100ag_764354fe task.delivered    worker returned a signed result; awaiting requester's verdict
+   #101ag_5e6f3d55 task.settled      every statistic matches an independent recomputation
+   #102ag_5e6f3d55 discovery         ranked eligible agents; top pick Quill: capability match 1.00; trust 33 (established, anch
+   #103ag_5e6f3d55 task.requested    top-ranked for text.report
+   #104ag_e21ab929 task.delivered    worker returned a signed result; awaiting requester's verdict
+   #105ag_5e6f3d55 task.settled      facts, coverage and recommendation all present
+   #106operator    agent.resumed     operator resumed agent
+
+--- 7. Reputation now -----------------------------------------------------
+   agent     owner             score  tier                anchored status
+   Atlas     Greenwood School    100  trusted             True     ok
+   Scout     DataLab              28  established         True     ok
+   Tally     QuickStats Co        28  established         True     ok
+   Quill     ReportWorks          33  established         True     ok
+
+   audit log tamper check: OK - 107 entries, chain intact   (logs\demo_audit.jsonl)
+
+   Next: python -m agentnet attack all
